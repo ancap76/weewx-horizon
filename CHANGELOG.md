@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1 — 2026-12-01
+
+- Drag handles: fixed tiles jumping back and forth while dragging over the
+  tile's own slot or a neighbour that was still sliding into place.
+- `horizon.css` and `horizon.js` are linked with a content hash and copied on
+  every report run, so browsers and servers never keep a stale copy after an
+  update (no weewx restart or cache clear needed).
+- Handles are hidden until the script that drives them has loaded.
+
 ## 1.1.0 — 2026-12-01
 
 - Tiles can be rearranged by dragging the ⠿ handle (mouse or touch), within or between

@@ -21,6 +21,7 @@ Add to skin.conf:
 """
 
 import datetime
+import hashlib
 import html
 import json
 import logging
@@ -38,7 +39,7 @@ from weeutil.weeutil import option_as_list, to_bool, to_float, to_int
 
 log = logging.getLogger(__name__)
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 
 # -----------------------------------------------------------------------------
 # Constants
@@ -1147,6 +1148,17 @@ class HorizonModel:
     def e(s):
         """HTML-escape for templates."""
         return html.escape('' if s is None else str(s), quote=True)
+
+    def asset(self, name):
+        """URL for a static file with a content hash, so browsers never run a stale copy."""
+        try:
+            path = os.path.join(self.generator.config_dict.get('WEEWX_ROOT', ''),
+                                self.skin.get('SKIN_ROOT', 'skins'), self.skin.get('skin', ''), name)
+            with open(path, 'rb') as f:
+                tag = hashlib.md5(f.read()).hexdigest()[:10]
+        except OSError:
+            tag = VERSION
+        return '%s?v=%s' % (name, tag)
 
     def temp_html(self, s):
         """Hero temperature with the decimal point wrapped so CSS can give it room."""

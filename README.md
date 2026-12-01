@@ -171,7 +171,7 @@ examples/              sample external data files
 ## Notes
 
 - Weather condition icons are not included yet. The hero shows the condition as text.
-- `horizon.css` and `horizon.js` are copied once at startup (`copy_once`). Restart WeeWX after editing them.
+- `horizon.css` and `horizon.js` are copied on every report run and linked with a content hash, so changes show up without restarting WeeWX or clearing the browser cache.
 - Pollen in North America needs a Google Pollen API key. Open-Meteo's pollen data covers Europe only.
 
 ## License

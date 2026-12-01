@@ -33,7 +33,7 @@ $scalerow($r)
 <link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="horizon.css">
+<link rel="stylesheet" href="$hz.asset('horizon.css')">
 </head>
 #set $sky = $hz.hero.get('sky', ['#203a5a', '#3d5a78', '#8c7b72'])
 <body class="phase-$hz.hero.get('phase', 'day')">
@@ -202,6 +202,6 @@ $scalerow($r)
 </footer>
 </main>
 <script id="hz-data" type="application/json">$hz.json_attr</script>
-<script src="horizon.js" defer></script>
+<script src="$hz.asset('horizon.js')" defer></script>
 </body>
 </html>

@@ -299,6 +299,7 @@ a { color: inherit; }
 
 /* Drag handle and drag states */
 .grip {
+  display: none;
   flex: none;
   margin: -6px -8px -6px 6px;
   padding: 6px 8px;
@@ -311,6 +312,7 @@ a { color: inherit; }
   opacity: .45;
   transition: opacity .15s, background .15s;
 }
+html.hz-js .grip { display: block; }
 .grip svg { display: block; width: 8px; height: 14px; fill: currentColor; }
 .card:hover .grip, .grip:focus-visible { opacity: 1; }
 .grip:hover { background: rgba(255, 255, 255, .06); color: var(--muted); }

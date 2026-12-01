@@ -400,31 +400,44 @@
       t.getBoundingClientRect(); // force reflow
       t.style.transition = "transform 200ms ease";
       t.style.transform = "";
-      t.addEventListener("transitionend", function clear() {
-        t.style.transition = ""; t.removeEventListener("transitionend", clear);
-      });
+      animating.add(t);
+      var done = function () {
+        animating.delete(t);
+        t.style.transition = "";
+        t.removeEventListener("transitionend", done);
+      };
+      t.addEventListener("transitionend", done);
+      setTimeout(done, 260); // in case transitionend never fires
     });
   }
 
-  // Where would the dragged tile go for a pointer at (x, y)?
+  var animating = new Set();
+
+  function inside(r, x, y) { return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
+
+  // Where would the dragged tile go for a pointer at (x, y)? null = stay put.
   function dropTarget(x, y, dragged) {
+    // Over the tile's own slot: nothing to do.
+    if (inside(dragged.getBoundingClientRect(), x, y)) return null;
     var list = tiles();
     for (var i = 0; i < list.length; i++) {
       var t = list[i];
-      if (t === dragged) continue;
+      // Skip ourselves and tiles still sliding into place (their rects are mid-animation).
+      if (t === dragged || animating.has(t)) continue;
       var r = t.getBoundingClientRect();
-      if (x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+      if (!inside(r, x, y)) continue;
       var sideBySide = r.width < t.parentNode.getBoundingClientRect().width * 0.75;
       var before = sideBySide ? x < r.left + r.width / 2 : y < r.top + r.height / 2;
       return { parent: t.parentNode, ref: before ? t : t.nextElementSibling };
     }
-    // Empty space in a column (desktop layout): drop at the end of that column.
+    // Below the last tile of a column (desktop layout): drop at the end of that column.
     var cols = columns();
     for (var j = 0; j < cols.length; j++) {
       var c = cols[j].getBoundingClientRect();
-      if (c.width && x >= c.left && x <= c.right && y >= c.top) {
-        return { parent: cols[j], ref: null };
-      }
+      if (!c.width || x < c.left || x > c.right) continue;
+      var kids = $$(":scope > [data-tile]", cols[j]).filter(function (k) { return k !== dragged; });
+      var last = kids[kids.length - 1];
+      if (!last || y > last.getBoundingClientRect().bottom) return { parent: cols[j], ref: null };
     }
     return null;
   }
@@ -465,6 +478,7 @@
       var target = dropTarget(x, y, tile);
       if (!target) return;
       if (target.ref === tile || (target.parent === tile.parentNode && target.ref === tile.nextElementSibling)) return;
+      if (target.ref === null && target.parent === tile.parentNode && !tile.nextElementSibling) return;
       withFlip(function () { target.parent.insertBefore(tile, target.ref); }, tile);
     }
 
@@ -642,6 +656,7 @@
     try { state.data = JSON.parse(embedded.textContent); } catch (e) { state.data = null; }
     bindUnitButtons();
     initLayout();
+    document.documentElement.classList.add("hz-js");
     render();
     setInterval(tick, 15000);
     var every = (state.data && state.data.meta.refresh) || 60;
