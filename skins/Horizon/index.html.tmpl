@@ -1,0 +1,199 @@
+## Horizon skin for weewx: dashboard page.
+## All values are rendered on the server, so the page works with JavaScript off.
+## horizon.js then polls data.json and patches the same elements in place.
+#encoding UTF-8
+#def scalerow($r)
+<div class="row#if $r.missing then ' is-missing' else ''#" data-row="$r.id">
+  <div class="row-head">
+    <span class="row-label">$hz.e($r.k)</span>
+    <span class="row-value"><span class="v">$r.vs</span><span class="u">$hz.e($r.us)</span>#if $r.sfx#<span class="sfx">$hz.e($r.sfx)</span>#end if#</span>
+  </div>
+  <div class="bar" style="background:$r.g" role="meter" aria-label="$hz.e($r.k)" aria-valuemin="$r.min" aria-valuemax="$r.max"#if $r.val.v is not None# aria-valuenow="$r.val.v"#end if#>
+    <span class="marker" style="$hz.pct_style($r)"></span>
+  </div>
+  <span class="note">$hz.e($r.ns)</span>
+</div>
+#end def
+#def rows($group)
+#for $r in $group.rows
+$scalerow($r)
+#end for
+#end def
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f1824">
+<title>$hz.e($hz.hero.get('name', 'Weather')) · $hz.hero.get('temp_s', '')$hz.hero.get('deg', '')</title>
+<link rel="preload" href="fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="horizon.css">
+</head>
+#set $sky = $hz.hero.get('sky', ['#203a5a', '#3d5a78', '#8c7b72'])
+<body class="phase-$hz.hero.get('phase', 'day')">
+<main class="page">
+
+<!-- ============================== Sky hero ============================== -->
+<section class="hero#if $hz.hero.get('overcast') then ' is-overcast' else ''#" style="--sky-1:$sky[0];--sky-2:$sky[1];--sky-3:$sky[2]" aria-label="Current conditions">
+  <div class="hero-now">
+    <div class="hero-id">
+      <h1 class="station">$hz.e($hz.hero.get('name', ''))</h1>
+      <span class="subline"><span data-f="place">$hz.e($hz.hero.get('place', ''))</span>#if $hz.hero.get('place')# · #end if#<span data-f="date">$hz.hero.get('date', '')</span> · <span data-f="clock">$hz.hero.get('time', '')</span></span>
+    </div>
+    <div class="hero-main">
+      <span class="hero-temp"><span data-f="temp">$hz.hero.get('temp_s', '—')</span><span class="deg">$hz.hero.get('deg', '')</span></span>
+      <span class="hero-cond"><span data-f="condition">$hz.e($hz.hero.get('condition') or 'Now')</span> · feels <span data-f="feels">$hz.hero.get('feels_s', '—')</span>$hz.hero.get('deg', '')</span>
+      <span class="hero-hl">H <span data-f="hi">$hz.hero.get('hi_s', '—')</span>$hz.hero.get('deg', '') L <span data-f="lo">$hz.hero.get('lo_s', '—')</span>$hz.hero.get('deg', '')<span data-f="outlook-wrap">#if $hz.forecast.get('outlook')# · <span data-f="outlook">$hz.e($hz.forecast.outlook)</span>#end if#</span></span>
+    </div>
+  </div>
+
+  <div class="hero-sky">
+    #set $sun = $hz.sun
+    <svg class="arc" viewBox="0 0 100 56" role="img" aria-labelledby="arc-title" preserveAspectRatio="xMidYMax meet">
+      <title id="arc-title">$hz.e(' · '.join($sun.get('caption', [])))</title>
+      <line x1="0" y1="52" x2="100" y2="52" class="arc-horizon"/>
+      <path d="M6 52 A44 44 0 0 1 94 52" class="arc-track"/>
+      <path d="M6 52 A44 44 0 0 1 94 52" class="arc-done body-$sun.get('body')" data-f="arc-done" style="stroke-dasharray:$sun.get('dash', '0 200')"/>
+      <g data-f="arc-body" class="arc-body body-$sun.get('body')"#if $sun.get('x') is None# style="display:none"#end if#>
+        <circle class="glow" cx="$sun.get('x', 0)" cy="$sun.get('y', 0)" r="5"/>
+        <circle class="dot" cx="$sun.get('x', 0)" cy="$sun.get('y', 0)" r="2.6"/>
+      </g>
+    </svg>
+    <div class="arc-caption">
+      #set $cap = $sun.get('caption', ['', '', ''])
+      <span data-f="cap0">$cap[0]</span><span data-f="cap1">$cap[1]</span><span data-f="cap2">$cap[2]</span>
+    </div>
+  </div>
+
+  <div class="hero-forecast" aria-label="5-day forecast">
+    <span class="panel-label">5-day</span>
+    <div data-f="forecast">
+    #if $hz.forecast.get('days')
+    #for $d in $hz.forecast.days
+      <div class="fc-row" title="$hz.e($d.cond)">
+        <span class="fc-day">$d.d</span>
+        <span class="fc-lo">$d.lo_s°</span>
+        <div class="fc-bar"><div class="fc-fill" style="left:$d.left%;width:$d.width%"></div></div>
+        <span class="fc-hi">$d.hi_s°</span>
+      </div>
+    #end for
+    #else
+      <p class="empty">No forecast data</p>
+    #end if
+    </div>
+  </div>
+</section>
+
+<!-- ============================== Groups ============================== -->
+<section class="groups">
+
+  <article class="card" data-group="atmosphere" style="--accent:#ffb38a">
+    <header class="card-head"><h2>Atmosphere</h2><span class="stale" hidden>stale</span></header>
+    $rows($hz.atmosphere)
+  </article>
+
+  #set $w = $hz.wind
+  <article class="card" data-group="wind" style="--accent:#8fd3f4">
+    <header class="card-head"><h2>Wind</h2><span class="stale" hidden>stale</span>
+      <span class="head-right" data-f="beaufort">#if $w.get('beaufort') is not None#Beaufort $w.beaufort · $w.beaufort_name#else#Beaufort —#end if#</span></header>
+    <div class="compass">
+      <svg viewBox="0 0 100 100" role="img" aria-labelledby="compass-title">
+        <title id="compass-title" data-f="compass-title">Wind $w.get('speed_s', '—') $w.get('speed_u', '') from $w.get('ordinal', '—') $w.get('dir', '')°</title>
+        <circle cx="50" cy="50" r="44" class="ring"/>
+        <circle cx="50" cy="50" r="44" class="ticks"/>
+        <circle cx="50" cy="50" r="30" class="inner"/>
+        <path class="spread" data-f="spread" d="$w.get('spread_path', '')"/>
+        <g class="needle" data-f="needle" style="transform:rotate(${w.get('dir') or 0}deg)#if $w.get('dir') is None#;opacity:0#end if#"><path d="M50 3 L54.5 13 L45.5 13 Z"/></g>
+      </svg>
+      <span class="cardinal n">N</span><span class="cardinal s">S</span>
+      <span class="cardinal e">E</span><span class="cardinal w">W</span>
+      <div class="compass-center">
+        <span class="compass-speed" data-f="wind-speed">$w.get('speed_s', '—')</span>
+        <span class="compass-sub"><span data-f="wind-unit">$w.get('speed_u', '')</span> · <span data-f="wind-dir">#if $w.get('dir') is not None#$w.ordinal $w.dir°#else#calm#end if#</span></span>
+      </div>
+    </div>
+    $rows($w)
+  </article>
+
+  <article class="card" data-group="water" style="--accent:#7fa8ff">
+    <header class="card-head"><h2>Water</h2><span class="stale" hidden>stale</span></header>
+    $rows($hz.water)
+  </article>
+
+  <article class="card" data-group="light" style="--accent:#ffd98a">
+    <header class="card-head"><h2>Light</h2><span class="stale" hidden>stale</span></header>
+    $rows($hz.light)
+    <div class="tiles" data-f="pv"#if not $hz.light.get('pv')# hidden#end if#>
+    #for $p in $hz.light.get('pv', [])
+      <div class="tile#if $p.get('accent') then ' accent' else ''#"><span class="tile-k">$p.k</span><span class="tile-v">$p.s</span></div>
+    #end for
+    </div>
+  </article>
+
+  <article class="card" data-group="air" style="--accent:#8be0b0">
+    <header class="card-head"><h2>Air</h2><span class="head-right" data-f="aqi">$hz.e($hz.air.get('header', ''))</span></header>
+    $rows($hz.air)
+    <div class="pills" data-f="pollen">
+    #for $p in $hz.air.get('pollen', [])
+      <span class="pill">$p.k · $hz.e($p.v)</span>
+    #end for
+    </div>
+  </article>
+
+  <div class="stack">
+    #set $m = $hz.moon
+    <article class="card card-moon" style="--accent:#c7c2ff">
+      <svg viewBox="0 0 100 100" class="moon" role="img" aria-labelledby="moon-title">
+        <title id="moon-title">$hz.e($m.get('phase', '')) $m.get('fullness', '')%</title>
+        <circle cx="50" cy="50" r="34" class="moon-dark"/>
+        <path class="moon-lit" data-f="moon-path" d="$m.get('path', '')"/>
+      </svg>
+      <div class="moon-text">
+        <h2>Moon</h2>
+        <span class="moon-phase" data-f="moon-phase">$hz.e($m.get('phase', '—')) · $m.get('fullness', '—')%</span>
+        <span class="moon-line" data-f="moon-line">$m.get('line', '')</span>
+      </div>
+    </article>
+    <div class="pair">
+      <article class="card card-mini" style="--accent:#ffe066">
+        <h2>Lightning</h2>
+        <span class="mini-v" data-f="lightning-count">$hz.lightning.get('count_s', '—')</span>
+        <span class="mini-n" data-f="lightning-note">$hz.e($hz.lightning.get('ns', ''))</span>
+      </article>
+      #set $q = $hz.quake
+      <article class="card card-mini" style="--accent:#ff8f7a">
+        <h2>Earthquake</h2>
+        <span class="mini-v" data-f="quake-mag">#if $q.get('available')#$q.mag#else#—#end if#</span>
+        <span class="mini-n" data-f="quake-place">#if $q.get('available')#$hz.e($q.place)#else#No data#end if#</span>
+        <span class="mini-n" data-f="quake-note">#if $q.get('available')#$hz.e($q.ns)#end if#</span>
+        <span class="mini-n faint" data-f="quake-note2">#if $q.get('available')#$hz.e($q.n2s)#end if#</span>
+      </article>
+    </div>
+    #if $hz.radar.get('url')
+    <iframe class="radar" src="$hz.radar.url" loading="lazy" title="Weather radar" referrerpolicy="no-referrer"></iframe>
+    #end if
+  </div>
+</section>
+
+<footer class="footer">
+  <nav>
+  #for $n in $hz.nav
+    <a href="$hz.e($n.url)">$hz.e($n.label)</a>
+  #end for
+  </nav>
+  <div class="units" data-f="units" hidden>
+    <span class="seg" data-sys="temp"><button type="button" data-val="degree_F">°F</button><button type="button" data-val="degree_C">°C</button></span>
+    <span class="seg" data-sys="wind"><button type="button" data-val="mile_per_hour">mph</button><button type="button" data-val="km_per_hour">km/h</button></span>
+    <span class="seg" data-sys="pressure"><button type="button" data-val="inHg">inHg</button><button type="button" data-val="mbar">hPa</button></span>
+    <span class="seg" data-sys="rain"><button type="button" data-val="inch">in</button><button type="button" data-val="mm">mm</button></span>
+  </div>
+  <span class="build">$hz.footer.get('version', '')#if $hz.footer.get('uptime')# · $hz.footer.uptime#end if#</span>
+</footer>
+</main>
+<script id="hz-data" type="application/json">$hz.json_attr</script>
+<script src="horizon.js" defer></script>
+</body>
+</html>
