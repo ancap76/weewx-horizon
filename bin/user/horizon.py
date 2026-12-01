@@ -38,7 +38,7 @@ from weeutil.weeutil import option_as_list, to_bool, to_float, to_int
 
 log = logging.getLogger(__name__)
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 # -----------------------------------------------------------------------------
 # Constants
@@ -1147,6 +1147,10 @@ class HorizonModel:
     def e(s):
         """HTML-escape for templates."""
         return html.escape('' if s is None else str(s), quote=True)
+
+    def temp_html(self, s):
+        """Hero temperature with the decimal point wrapped so CSS can give it room."""
+        return self.e(s).replace('.', '<span class="dp">.</span>', 1)
 
     def pct_style(self, r):
         return 'display:none' if r.get('pct') is None else 'left:%s%%' % r['pct']

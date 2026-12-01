@@ -6,6 +6,7 @@
  *   - converts units client-side (°F/°C, mph/km/h, inHg/hPa, in/mm), remembered per browser
  *   - flags stale data
  *   - optionally listens to weewx-mqtt loop packets over websockets
+ *   - lets visitors drag tiles to rearrange them (saved per browser)
  * No dependencies.
  */
 (function () {
@@ -158,7 +159,8 @@
     var h = d.hero || {};
     var temp = conv(h.temp);
     var deg = temp && (temp.u === "degree_F" || temp.u === "degree_C") ? "°" : "";
-    setText(f("temp"), fmt(temp, false));
+    var tempEl = f("temp"), tempHtml = esc(fmt(temp, false)).replace(".", '<span class="dp">.</span>');
+    if (tempEl && tempEl.innerHTML !== tempHtml) tempEl.innerHTML = tempHtml;
     setText(f("feels"), fmt(conv(h.feels), false));
     setText(f("hi"), fmt(conv(h.hi), false));
     setText(f("lo"), fmt(conv(h.lo), false));
@@ -350,6 +352,209 @@
     });
   }
 
+  // ------------------------------------------------------- tile layout (drag)
+
+  var LAYOUT_KEY = "horizon.layout";
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function columns() { return $$('.groups > .col'); }
+  function tiles() { return $$('.groups [data-tile]'); }
+
+  function saveLayout() {
+    var layout = columns().map(function (col) {
+      return $$(":scope > [data-tile]", col).map(function (t) { return t.getAttribute("data-tile"); });
+    });
+    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify({ v: 1, cols: layout })); } catch (e) { /* ignore */ }
+    var reset = f("reset-layout");
+    if (reset) reset.hidden = false;
+  }
+
+  function restoreLayout() {
+    var saved;
+    try { saved = JSON.parse(localStorage.getItem(LAYOUT_KEY)); } catch (e) { saved = null; }
+    if (!saved || !saved.cols) return;
+    var cols = columns();
+    saved.cols.forEach(function (ids, i) {
+      if (!cols[i]) return;
+      ids.forEach(function (id) {
+        var t = $('.groups [data-tile="' + id + '"]');
+        if (t) cols[i].appendChild(t);
+      });
+    });
+    var reset = f("reset-layout");
+    if (reset) reset.hidden = false;
+  }
+
+  // Animate tiles from their old positions to their new ones (FLIP).
+  function withFlip(mutate, skip) {
+    if (reduceMotion) { mutate(); return; }
+    var before = new Map();
+    tiles().forEach(function (t) { if (t !== skip) before.set(t, t.getBoundingClientRect()); });
+    mutate();
+    before.forEach(function (r, t) {
+      var n = t.getBoundingClientRect();
+      var dx = r.left - n.left, dy = r.top - n.top;
+      if (!dx && !dy) return;
+      t.style.transition = "none";
+      t.style.transform = "translate(" + dx + "px," + dy + "px)";
+      t.getBoundingClientRect(); // force reflow
+      t.style.transition = "transform 200ms ease";
+      t.style.transform = "";
+      t.addEventListener("transitionend", function clear() {
+        t.style.transition = ""; t.removeEventListener("transitionend", clear);
+      });
+    });
+  }
+
+  // Where would the dragged tile go for a pointer at (x, y)?
+  function dropTarget(x, y, dragged) {
+    var list = tiles();
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (t === dragged) continue;
+      var r = t.getBoundingClientRect();
+      if (x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+      var sideBySide = r.width < t.parentNode.getBoundingClientRect().width * 0.75;
+      var before = sideBySide ? x < r.left + r.width / 2 : y < r.top + r.height / 2;
+      return { parent: t.parentNode, ref: before ? t : t.nextElementSibling };
+    }
+    // Empty space in a column (desktop layout): drop at the end of that column.
+    var cols = columns();
+    for (var j = 0; j < cols.length; j++) {
+      var c = cols[j].getBoundingClientRect();
+      if (c.width && x >= c.left && x <= c.right && y >= c.top) {
+        return { parent: cols[j], ref: null };
+      }
+    }
+    return null;
+  }
+
+  function startDrag(e, tile) {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    var rect = tile.getBoundingClientRect();
+    var offX = e.clientX - rect.left, offY = e.clientY - rect.top;
+    var startX = e.clientX, startY = e.clientY;
+    var ghost = null, moved = false, lastX = e.clientX, lastY = e.clientY, scrollRaf = 0;
+    // Listen on window: moving the tile in the DOM releases any pointer capture on the grip.
+
+    function begin() {
+      moved = true;
+      ghost = tile.cloneNode(true);
+      $$("iframe", ghost).forEach(function (fr) { fr.replaceWith(document.createElement("div")); });
+      ghost.classList.add("drag-ghost");
+      ghost.removeAttribute("data-tile");
+      ghost.style.width = rect.width + "px";
+      ghost.style.height = rect.height + "px";
+      document.body.appendChild(ghost);
+      tile.classList.add("is-placeholder");
+      document.body.classList.add("is-dragging");
+    }
+
+    function autoscroll() {
+      var edge = 70, speed = 0;
+      if (lastY < edge) speed = -Math.ceil((edge - lastY) / 4);
+      else if (lastY > window.innerHeight - edge) speed = Math.ceil((lastY - (window.innerHeight - edge)) / 4);
+      if (speed) { window.scrollBy(0, speed); place(lastX, lastY); }
+      scrollRaf = requestAnimationFrame(autoscroll);
+    }
+
+    function place(x, y) {
+      ghost.style.left = (x - offX) + "px";
+      ghost.style.top = (y - offY) + "px";
+      var target = dropTarget(x, y, tile);
+      if (!target) return;
+      if (target.ref === tile || (target.parent === tile.parentNode && target.ref === tile.nextElementSibling)) return;
+      withFlip(function () { target.parent.insertBefore(tile, target.ref); }, tile);
+    }
+
+    function onMove(ev) {
+      lastX = ev.clientX; lastY = ev.clientY;
+      if (!moved) {
+        if (Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) < 6) return;
+        begin();
+        scrollRaf = requestAnimationFrame(autoscroll);
+      }
+      place(ev.clientX, ev.clientY);
+    }
+
+    function onUp() {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      cancelAnimationFrame(scrollRaf);
+      if (!moved) return;
+      var to = tile.getBoundingClientRect();
+      var finish = function () {
+        if (ghost) ghost.remove();
+        tile.classList.remove("is-placeholder");
+        document.body.classList.remove("is-dragging");
+      };
+      if (reduceMotion) finish();
+      else {
+        ghost.style.transition = "left 160ms ease, top 160ms ease, box-shadow 160ms ease";
+        ghost.style.left = to.left + "px";
+        ghost.style.top = to.top + "px";
+        ghost.style.boxShadow = "none";
+        setTimeout(finish, 170);
+      }
+      saveLayout();
+    }
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  }
+
+  // Keyboard: arrows move the focused tile up/down within a column or to the next column.
+  function keyMove(e, tile) {
+    var cols = columns();
+    var col = tile.parentNode, ci = cols.indexOf(col);
+    var moved = true;
+    withFlip(function () {
+      switch (e.key) {
+        case "ArrowUp":
+          if (tile.previousElementSibling) col.insertBefore(tile, tile.previousElementSibling); else moved = false;
+          break;
+        case "ArrowDown":
+          if (tile.nextElementSibling) col.insertBefore(tile.nextElementSibling, tile); else moved = false;
+          break;
+        case "ArrowLeft":
+        case "ArrowRight":
+          var next = cols[ci + (e.key === "ArrowLeft" ? -1 : 1)];
+          if (!next) { moved = false; break; }
+          var idx = $$(":scope > [data-tile]", col).indexOf(tile);
+          var kids = $$(":scope > [data-tile]", next);
+          next.insertBefore(tile, kids[idx] || null);
+          break;
+        default:
+          moved = false;
+      }
+    });
+    if (moved) {
+      e.preventDefault();
+      $(".grip", tile).focus();
+      saveLayout();
+    }
+  }
+
+  function initLayout() {
+    restoreLayout();
+    tiles().forEach(function (tile) {
+      var grip = $(".grip", tile);
+      if (!grip) return;
+      grip.addEventListener("pointerdown", function (e) { startDrag(e, tile); });
+      grip.addEventListener("keydown", function (e) { keyMove(e, tile); });
+    });
+    var reset = f("reset-layout");
+    if (reset) {
+      reset.addEventListener("click", function () {
+        try { localStorage.removeItem(LAYOUT_KEY); } catch (e) { /* ignore */ }
+        location.reload();
+      });
+    }
+  }
+
   // ---------------------------------------------------------------- polling
 
   function poll() {
@@ -436,6 +641,7 @@
     var embedded = document.getElementById("hz-data");
     try { state.data = JSON.parse(embedded.textContent); } catch (e) { state.data = null; }
     bindUnitButtons();
+    initLayout();
     render();
     setInterval(tick, 15000);
     var every = (state.data && state.data.meta.refresh) || 60;

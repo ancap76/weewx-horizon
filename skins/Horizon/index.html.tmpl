@@ -14,6 +14,9 @@
   <span class="note">$hz.e($r.ns)</span>
 </div>
 #end def
+#def grip($label)
+<button type="button" class="grip" aria-label="Move $label tile" title="Drag to rearrange (or focus and use the arrow keys)"><svg viewBox="0 0 8 14" aria-hidden="true"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></svg></button>
+#end def
 #def rows($group)
 #for $r in $group.rows
 $scalerow($r)
@@ -44,7 +47,7 @@ $scalerow($r)
       <span class="subline"><span data-f="place">$hz.e($hz.hero.get('place', ''))</span>#if $hz.hero.get('place')# · #end if#<span data-f="date">$hz.hero.get('date', '')</span> · <span data-f="clock">$hz.hero.get('time', '')</span></span>
     </div>
     <div class="hero-main">
-      <span class="hero-temp"><span data-f="temp">$hz.hero.get('temp_s', '—')</span><span class="deg">$hz.hero.get('deg', '')</span></span>
+      <span class="hero-temp"><span data-f="temp">$hz.temp_html($hz.hero.get('temp_s', '—'))</span><span class="deg">$hz.hero.get('deg', '')</span></span>
       <span class="hero-cond"><span data-f="condition">$hz.e($hz.hero.get('condition') or 'Now')</span> · feels <span data-f="feels">$hz.hero.get('feels_s', '—')</span>$hz.hero.get('deg', '')</span>
       <span class="hero-hl">H <span data-f="hi">$hz.hero.get('hi_s', '—')</span>$hz.hero.get('deg', '') L <span data-f="lo">$hz.hero.get('lo_s', '—')</span>$hz.hero.get('deg', '')<span data-f="outlook-wrap">#if $hz.forecast.get('outlook')# · <span data-f="outlook">$hz.e($hz.forecast.outlook)</span>#end if#</span></span>
     </div>
@@ -88,17 +91,28 @@ $scalerow($r)
 </section>
 
 <!-- ============================== Groups ============================== -->
-<section class="groups">
-
-  <article class="card" data-group="atmosphere" style="--accent:#ffb38a">
-    <header class="card-head"><h2>Atmosphere</h2><span class="stale" hidden>stale</span></header>
+<section class="groups" data-f="groups">
+  <div class="col" data-col="0">
+  <article class="card" data-tile="atmosphere" data-group="atmosphere" style="--accent:#ffb38a">
+    <header class="card-head"><h2>Atmosphere</h2><span class="stale" hidden>stale</span><span class="head-right"></span>$grip('Atmosphere')</header>
     $rows($hz.atmosphere)
   </article>
 
+  <article class="card" data-tile="light" data-group="light" style="--accent:#ffd98a">
+    <header class="card-head"><h2>Light</h2><span class="stale" hidden>stale</span><span class="head-right"></span>$grip('Light')</header>
+    $rows($hz.light)
+    <div class="tiles" data-f="pv"#if not $hz.light.get('pv')# hidden#end if#>
+    #for $p in $hz.light.get('pv', [])
+      <div class="tile#if $p.get('accent') then ' accent' else ''#"><span class="tile-k">$p.k</span><span class="tile-v">$p.s</span></div>
+    #end for
+    </div>
+  </article>
+  </div>
+  <div class="col" data-col="1">
   #set $w = $hz.wind
-  <article class="card" data-group="wind" style="--accent:#8fd3f4">
+  <article class="card" data-tile="wind" data-group="wind" style="--accent:#8fd3f4">
     <header class="card-head"><h2>Wind</h2><span class="stale" hidden>stale</span>
-      <span class="head-right" data-f="beaufort">#if $w.get('beaufort') is not None#Beaufort $w.beaufort · $w.beaufort_name#else#Beaufort —#end if#</span></header>
+      <span class="head-right" data-f="beaufort">#if $w.get('beaufort') is not None#Beaufort $w.beaufort · $w.beaufort_name#else#Beaufort —#end if#</span>$grip('Wind')</header>
     <div class="compass">
       <svg viewBox="0 0 100 100" role="img" aria-labelledby="compass-title">
         <title id="compass-title" data-f="compass-title">Wind $w.get('speed_s', '—') $w.get('speed_u', '') from $w.get('ordinal', '—') $w.get('dir', '')°</title>
@@ -118,23 +132,8 @@ $scalerow($r)
     $rows($w)
   </article>
 
-  <article class="card" data-group="water" style="--accent:#7fa8ff">
-    <header class="card-head"><h2>Water</h2><span class="stale" hidden>stale</span></header>
-    $rows($hz.water)
-  </article>
-
-  <article class="card" data-group="light" style="--accent:#ffd98a">
-    <header class="card-head"><h2>Light</h2><span class="stale" hidden>stale</span></header>
-    $rows($hz.light)
-    <div class="tiles" data-f="pv"#if not $hz.light.get('pv')# hidden#end if#>
-    #for $p in $hz.light.get('pv', [])
-      <div class="tile#if $p.get('accent') then ' accent' else ''#"><span class="tile-k">$p.k</span><span class="tile-v">$p.s</span></div>
-    #end for
-    </div>
-  </article>
-
-  <article class="card" data-group="air" style="--accent:#8be0b0">
-    <header class="card-head"><h2>Air</h2><span class="head-right" data-f="aqi">$hz.e($hz.air.get('header', ''))</span></header>
+  <article class="card" data-tile="air" data-group="air" style="--accent:#8be0b0">
+    <header class="card-head"><h2>Air</h2><span class="head-right" data-f="aqi">$hz.e($hz.air.get('header', ''))</span>$grip('Air')</header>
     $rows($hz.air)
     <div class="pills" data-f="pollen">
     #for $p in $hz.air.get('pollen', [])
@@ -142,10 +141,16 @@ $scalerow($r)
     #end for
     </div>
   </article>
+  </div>
+  <div class="col" data-col="2">
+  <article class="card" data-tile="water" data-group="water" style="--accent:#7fa8ff">
+    <header class="card-head"><h2>Water</h2><span class="stale" hidden>stale</span><span class="head-right"></span>$grip('Water')</header>
+    $rows($hz.water)
+  </article>
 
-  <div class="stack">
-    #set $m = $hz.moon
-    <article class="card card-moon" style="--accent:#c7c2ff">
+  #set $m = $hz.moon
+    <article class="card card-moon" data-tile="moon" style="--accent:#c7c2ff">
+      $grip('Moon')
       <svg viewBox="0 0 100 100" class="moon" role="img" aria-labelledby="moon-title">
         <title id="moon-title">$hz.e($m.get('phase', '')) $m.get('fullness', '')%</title>
         <circle cx="50" cy="50" r="34" class="moon-dark"/>
@@ -157,26 +162,28 @@ $scalerow($r)
         <span class="moon-line" data-f="moon-line">$m.get('line', '')</span>
       </div>
     </article>
-    <div class="pair">
-      <article class="card card-mini" style="--accent:#ffe066">
-        <h2>Lightning</h2>
+      <article class="card card-mini" data-tile="lightning" style="--accent:#ffe066">
+        <header class="card-head"><h2>Lightning</h2>$grip('Lightning')</header>
         <span class="mini-v" data-f="lightning-count">$hz.lightning.get('count_s', '—')</span>
         <span class="mini-n" data-f="lightning-note">$hz.e($hz.lightning.get('ns', ''))</span>
       </article>
       #set $q = $hz.quake
-      <article class="card card-mini" style="--accent:#ff8f7a">
-        <h2>Earthquake</h2>
+      <article class="card card-mini" data-tile="quake" style="--accent:#ff8f7a">
+        <header class="card-head"><h2>Earthquake</h2>$grip('Earthquake')</header>
         <span class="mini-v" data-f="quake-mag">#if $q.get('available')#$q.mag#else#—#end if#</span>
         <span class="mini-n" data-f="quake-place">#if $q.get('available')#$hz.e($q.place)#else#No data#end if#</span>
         <span class="mini-n" data-f="quake-note">#if $q.get('available')#$hz.e($q.ns)#end if#</span>
         <span class="mini-n faint" data-f="quake-note2">#if $q.get('available')#$hz.e($q.n2s)#end if#</span>
       </article>
-    </div>
     #if $hz.radar.get('url')
-    <iframe class="radar" src="$hz.radar.url" loading="lazy" title="Weather radar" referrerpolicy="no-referrer"></iframe>
+    <article class="card card-radar" data-tile="radar">
+      $grip('Radar')
+      <iframe class="radar" src="$hz.radar.url" loading="lazy" title="Weather radar" referrerpolicy="no-referrer"></iframe>
+    </article>
     #end if
   </div>
 </section>
+
 
 <footer class="footer">
   <nav>
@@ -190,6 +197,7 @@ $scalerow($r)
     <span class="seg" data-sys="pressure"><button type="button" data-val="inHg">inHg</button><button type="button" data-val="mbar">hPa</button></span>
     <span class="seg" data-sys="rain"><button type="button" data-val="inch">in</button><button type="button" data-val="mm">mm</button></span>
   </div>
+  <button type="button" class="reset-layout" data-f="reset-layout" hidden>Reset layout</button>
   <span class="build">$hz.footer.get('version', '')#if $hz.footer.get('uptime')# · $hz.footer.uptime#end if#</span>
 </footer>
 </main>

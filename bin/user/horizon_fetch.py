@@ -52,7 +52,7 @@ import urllib.request
 
 log = logging.getLogger(__name__)
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 USER_AGENT = "weewx-horizon/%s (+https://github.com/ancap76/weewx-horizon)" % VERSION
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"

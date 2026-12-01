@@ -7,6 +7,7 @@
 - The hero gradient changes with the sun's altitude (night, twilight, day) and is desaturated when the sky is overcast.
 - Visitors can switch °F/°C, mph/km/h, inHg/hPa and in/mm. Their choice is saved in their browser.
 - A **stale** chip appears on a card when the station stops updating.
+- Visitors can drag tiles to rearrange them, or use the arrow keys on a tile's handle. Each browser keeps its own layout, and **Reset layout** restores the default.
 - Optional extras: a 5-day forecast, air quality and pollen, the latest earthquake, solar/battery tiles, a radar embed, and live MQTT loop data.
 - Page weight is about 100 KB, including self-hosted Geist fonts. The radar embed is not counted.
 

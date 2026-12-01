@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — 2026-12-01
+
+- Tiles can be rearranged by dragging the ⠿ handle (mouse or touch), within or between
+  columns. Keyboard: focus a handle and use the arrow keys. The layout is saved per
+  browser; "Reset layout" in the footer restores the default.
+- The tile area is now three independent columns, so tiles stack without gaps.
+- Fixed the hero temperature: the digits and decimal point overlapped (e.g. "47.1").
+
 ## 1.0.0 — 2026-12-01
 
 First release.
