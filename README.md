@@ -1,5 +1,9 @@
 # weewx-horizon
 
+![Horizon dashboard](docs/screenshot.png)
+
+*Horizon at 1440 px wide, shown with simulated station data.*
+
 **Horizon** is a one-page dashboard skin for [WeeWX](https://weewx.com) 5.1+. It has a sky hero that follows the time of day, and every station measure is shown the same way: label · value · unit · a coloured scale with a marker · a one-line note.
 
 - Rendered on the server by Cheetah, so the page works with JavaScript turned off.
